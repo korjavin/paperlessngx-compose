@@ -290,28 +290,61 @@ sudo podman exec -it paperless-webserver python manage.py changepassword admin
 
 ## Backup
 
-### What to Backup
+> **Full reference:** see [BACKUP.md](BACKUP.md) for four strategies, restore procedures,
+> and operational commands. The short version is below.
 
-1. **Database**: PostgreSQL volume (`paperless_db-data`)
-2. **Documents**: `PAPERLESS_DATA_DIR` and `PAPERLESS_MEDIA_DIR`
-3. **Configuration**: `.env` file (contains secrets!)
+### What to Back Up
 
-### Backup Script Example
+1. **PostgreSQL database** — document metadata (tags, correspondents, titles, users,
+   permissions). **This is the piece most commonly lost** because it lives in a named
+   container volume, not in your bind mounts.
+2. **Media files** — `PAPERLESS_MEDIA_DIR` (originals + archived PDFs + thumbnails).
+3. **Data directory** — `PAPERLESS_DATA_DIR` (search index, classifier model). Rebuildable,
+   but restoring saves time.
+4. **Configuration** — `.env` file (contains secrets).
+
+> **Warning:** the PDFs under `PAPERLESS_MEDIA_DIR` are named by internal ID
+> (`0000001.pdf` etc.) with no human-readable metadata. **Without the database backup,
+> those files are a bag of unlabelled scans** — you can re-ingest them but every tag,
+> correspondent, title, and note has to be rebuilt by hand or inferred by the auto-classifier.
+
+### Recommended: `document_exporter` + off-site encrypted remote
+
+Paperless's own `document_exporter` produces a single tree containing the DB contents,
+media, thumbnails, and a manifest — restorable in one command via `document_importer`,
+safe across paperless upgrades. Pair it with `rclone` pointed at an encrypted cloud
+remote and a **systemd user timer** for automation.
+
+Minimal setup:
 
 ```bash
-#!/bin/bash
-BACKUP_DIR="/backup/paperless/$(date +%Y%m%d)"
-mkdir -p "$BACKUP_DIR"
+# 1. Configure rclone with an encrypted remote (rclone crypt over any cloud provider).
+rclone config
 
-# Backup database
-sudo podman exec paperless-db pg_dump -U paperless paperless | gzip > "$BACKUP_DIR/db.sql.gz"
+# 2. Wrapper script (~/bin/paperless-export-backup.sh)
+sudo -n podman exec paperless-webserver \
+  document_exporter --delete --no-progress-bar /usr/src/paperless/export
+rclone sync "$PAPERLESS_EXPORT_DIR" REMOTE:paperless-export/ \
+  --backup-dir "REMOTE:paperless-export-trash/$(date +%F)" \
+  --log-file ~/logs/paperless-export-rclone.log --log-level INFO
 
-# Backup documents
-sudo tar -czf "$BACKUP_DIR/documents.tar.gz" /path/to/paperless/data /path/to/paperless/media
-
-# Backup configuration
-cp .env "$BACKUP_DIR/env.backup"
+# 3. systemd user service + daily timer — full unit files and restore
+#    procedure are in BACKUP.md (Strategy 4).
+systemctl --user enable --now paperless-export.timer
 ```
+
+### Restore (short version)
+
+```bash
+# Fresh host, nothing but the encrypted remote and its rclone config.
+rclone sync REMOTE:paperless-export/ ~/paperless-restore/
+sudo cp -r ~/paperless-restore/* "$PAPERLESS_EXPORT_DIR"/
+sudo chown -R 1000:1000 "$PAPERLESS_EXPORT_DIR"
+sudo podman exec paperless-webserver document_importer /usr/src/paperless/export
+```
+
+Full instructions — including restore from pg_dump, restore from volume tar, disaster
+recovery onto a fresh host, and common pitfalls — are in [BACKUP.md](BACKUP.md).
 
 ## GitOps Auto-Deployment (Optional)
 
