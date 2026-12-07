@@ -429,14 +429,15 @@ Add these environment variables to your `paperlessngx` stack in Portainer (keep 
 ```
 PAPERLESS_MCP_ENABLED=true
 PAPERLESS_MCP_HOST=docs-mcp.yourdomain.com
-PAPERLESS_MCP_TOKEN=<paperless-api-token>
 ```
+
+`PAPERLESS_MCP_TOKEN` defaults to a non-working placeholder (`unused-no-embeddings`) so no live Paperless API token is stored inside the container; each MCP client sends its own token per request.
 
 Optional overrides:
 - `PAPERLESS_MCP_READ_ONLY=true` (default `true`)
 - `PAPERLESS_MCP_TOOLSETS=` (e.g. `core,helpers`)
 - `PAPERLESS_MCP_DISABLED_TOOLS=` (e.g. `delete_document,empty_trash`)
-- `PAPERLESS_MCP_EMBEDDINGS_ENABLED=true` + `PAPERLESS_MCP_OPENAI_API_KEY=<key>` (to enable local `sqlite-vec` semantic search)
+- `PAPERLESS_MCP_EMBEDDINGS_ENABLED=true` + `PAPERLESS_MCP_TOKEN=<admin-paperless-token>` + `PAPERLESS_MCP_OPENAI_API_KEY=<key>` (to enable local `sqlite-vec` semantic search)
 
 ### Connect an MCP Client
 

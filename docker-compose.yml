@@ -138,7 +138,7 @@ services:
       - "traefik.http.routers.paperless.middlewares=auth-errors@docker,forward-auth@docker"
 
   paperless-mcp:
-    image: ${PAPERLESS_MCP_IMAGE:-ghcr.io/orellbuehler/paperless-mcp:1}
+    image: ${PAPERLESS_MCP_IMAGE:-ghcr.io/orellbuehler/paperless-mcp:1.10.1}
     container_name: ${MCP_CONTAINER_NAME:-paperless-mcp}
     restart: unless-stopped
     depends_on:
@@ -153,7 +153,9 @@ services:
       MCP_TRANSPORT: http
       PORT: 3001
       PAPERLESS_URL: http://paperless-webserver:8000
-      PAPERLESS_TOKEN: ${PAPERLESS_MCP_TOKEN:-}
+      # Dummy value keeps no live Paperless credentials in the container;
+      # only override with a real token if enabling EMBEDDINGS_ENABLED=true.
+      PAPERLESS_TOKEN: ${PAPERLESS_MCP_TOKEN:-unused-no-embeddings}
       PAPERLESS_API_VERSION: ${PAPERLESS_MCP_API_VERSION:-9}
       PAPERLESS_MCP_DATA: /data
 
