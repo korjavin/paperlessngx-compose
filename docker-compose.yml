@@ -137,6 +137,53 @@ services:
       # --- OAuth2 Protection with Auto-Redirect ---
       - "traefik.http.routers.paperless.middlewares=auth-errors@docker,forward-auth@docker"
 
+  paperless-mcp:
+    image: ${PAPERLESS_MCP_IMAGE:-ghcr.io/orellbuehler/paperless-mcp:1}
+    container_name: ${MCP_CONTAINER_NAME:-paperless-mcp}
+    restart: unless-stopped
+    depends_on:
+      - paperless-webserver
+    networks:
+      - internal
+      - traefik_default
+    volumes:
+      - mcp-data:/data
+    environment:
+      # --- Transport & Internal Paperless Connection ---
+      MCP_TRANSPORT: http
+      PORT: 3001
+      PAPERLESS_URL: http://paperless-webserver:8000
+      PAPERLESS_TOKEN: ${PAPERLESS_MCP_TOKEN:-}
+      PAPERLESS_API_VERSION: ${PAPERLESS_MCP_API_VERSION:-9}
+      PAPERLESS_MCP_DATA: /data
+
+      # --- Security & Tool Controls ---
+      MCP_ALLOWED_HOSTS: ${PAPERLESS_MCP_HOST:-}
+      MCP_ALLOWED_ORIGINS: ${PAPERLESS_MCP_ALLOWED_ORIGINS:-}
+      PAPERLESS_READ_ONLY: ${PAPERLESS_MCP_READ_ONLY:-true}
+      PAPERLESS_TOOLSETS: ${PAPERLESS_MCP_TOOLSETS:-}
+      PAPERLESS_DISABLED_TOOLS: ${PAPERLESS_MCP_DISABLED_TOOLS:-}
+
+      # --- Optional Semantic Search (sqlite-vec) ---
+      EMBEDDINGS_ENABLED: ${PAPERLESS_MCP_EMBEDDINGS_ENABLED:-false}
+      EMBEDDING_PROVIDER: ${PAPERLESS_MCP_EMBEDDING_PROVIDER:-openai}
+      OPENAI_API_KEY: ${PAPERLESS_MCP_OPENAI_API_KEY:-}
+      OLLAMA_URL: ${PAPERLESS_MCP_OLLAMA_URL:-}
+      EMBEDDING_MODEL: ${PAPERLESS_MCP_EMBEDDING_MODEL:-}
+
+    labels:
+      # --- Enable Traefik (no oauth2-proxy: MCP authenticates via Paperless Bearer token) ---
+      - "traefik.enable=${PAPERLESS_MCP_ENABLED:-false}"
+      - "traefik.docker.network=traefik_default"
+
+      # --- Router Configuration ---
+      - "traefik.http.routers.paperless-mcp.rule=Host(`${PAPERLESS_MCP_HOST}`)"
+      - "traefik.http.routers.paperless-mcp.entrypoints=websecure"
+      - "traefik.http.routers.paperless-mcp.tls.certresolver=${TRAEFIK_CERTRESOLVER:-myresolver}"
+
+      # --- Service Configuration ---
+      - "traefik.http.services.paperless-mcp.loadbalancer.server.port=3001"
+
 networks:
   internal:
     name: ${INTERNAL_NETWORK_NAME:-paperless_internal}
@@ -149,3 +196,5 @@ volumes:
     name: ${DB_VOLUME_NAME:-paperless_db-data}
   redis-data:
     name: ${REDIS_VOLUME_NAME:-paperless_redis-data}
+  mcp-data:
+    name: ${MCP_VOLUME_NAME:-paperless_mcp-data}

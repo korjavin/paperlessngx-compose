@@ -415,6 +415,36 @@ For large document collections:
 
 3. **Optimize PostgreSQL** for your workload (see PostgreSQL documentation)
 
+## MCP Server (AI Assistant Integration)
+
+This stack includes an optional [`OrellBuehler/paperless-mcp`](https://github.com/OrellBuehler/paperless-mcp) sidecar (`paperless-mcp`) connected directly to `http://paperless-webserver:8000` over the internal network.
+
+- **Auth model:** In HTTP mode, every MCP client authenticates with a **Paperless API token** via `Authorization: Bearer <token>` (or `X-Paperless-Token`). Traefik routes it directly without `oauth2-proxy`, and `MCP_ALLOWED_HOSTS` enforces DNS-rebinding protection.
+- **Safety:** `PAPERLESS_MCP_READ_ONLY=true` by default; flip to `false` in Portainer when you want write/tagging access (optionally combined with `PAPERLESS_MCP_DISABLED_TOOLS=delete_document,empty_trash` or `PAPERLESS_MCP_TOOLSETS=core,helpers`).
+
+### Enable in Portainer
+
+Add these environment variables to your `paperlessngx` stack in Portainer (keep secrets in Portainer only, never in git):
+
+```
+PAPERLESS_MCP_ENABLED=true
+PAPERLESS_MCP_HOST=docs-mcp.yourdomain.com
+PAPERLESS_MCP_TOKEN=<paperless-api-token>
+```
+
+Optional overrides:
+- `PAPERLESS_MCP_READ_ONLY=true` (default `true`)
+- `PAPERLESS_MCP_TOOLSETS=` (e.g. `core,helpers`)
+- `PAPERLESS_MCP_DISABLED_TOOLS=` (e.g. `delete_document,empty_trash`)
+- `PAPERLESS_MCP_EMBEDDINGS_ENABLED=true` + `PAPERLESS_MCP_OPENAI_API_KEY=<key>` (to enable local `sqlite-vec` semantic search)
+
+### Connect an MCP Client
+
+```bash
+claude mcp add --transport http paperless https://docs-mcp.yourdomain.com/mcp \
+  --header "Authorization: Bearer <your-paperless-api-token>"
+```
+
 ## License
 
 MIT
