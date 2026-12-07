@@ -78,6 +78,7 @@ services:
       # --- Security ---
       PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
       PAPERLESS_URL: https://${PAPERLESS_HOST}
+      PAPERLESS_ALLOWED_HOSTS: ${PAPERLESS_ALLOWED_HOSTS:-${PAPERLESS_HOST},paperless-webserver}
 
       # --- User/Group ---
       USERMAP_UID: ${USERMAP_UID:-1000}
